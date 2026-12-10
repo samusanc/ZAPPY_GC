@@ -41,7 +41,8 @@ var index = 0
 func stop_incantation():
 	player.play_backwards("Incantation")
 
-	player.animation_finished.connect(_on_incantation_finished, CONNECT_ONE_SHOT)
+	if not player.animation_finished.is_connected(_on_incantation_finished):
+		player.animation_finished.connect(_on_incantation_finished, CONNECT_ONE_SHOT)
 
 func _on_incantation_finished(anim_name: String) -> void:
 	if anim_name == "Incantation":
@@ -143,12 +144,16 @@ var item_map = {
 
 func get_item_pos(item):
 	if not item_map.has(item):
-		return
+		return null
 	
 	var info = item_map[item]
 	var list = info.list
-	
-	return list.back().global_position
+	if list.is_empty():
+		return null
+	var target = list.back()
+	if not is_instance_valid(target):
+		return null
+	return target.global_position
 
 func update_item(item: String, n: int) -> void:
 	if not item_map.has(item):

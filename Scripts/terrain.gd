@@ -27,9 +27,8 @@ var biome_colors := {
 
 
 func falloff(x: float, z: float, world_width: float, world_height: float) -> float:
-	# normalize to [0,1]
-	var nx = x / (world_width - 5)
-	var nz = z / (world_height - 5)
+	var nx = 0.5 if world_width <= 5.0 else x / (world_width - 5.0)
+	var nz = 0.5 if world_height <= 5.0 else z / (world_height - 5.0)
 
 	# remap to [-1,1] around center
 	nx = nx * 2.0 - 1.0

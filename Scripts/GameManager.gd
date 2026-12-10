@@ -25,15 +25,17 @@ var time = 100
 
 
 func get_standar_duration():
-	return float(7.0 * 1.0 / float(time))
+	return float(7.0 * 1.0 / float(max(1, int(time))))
 
 
 func player_movement(id, x, y, final_pos: Vector3):
+	if not players_list.has(id):
+		return
 	x = int(x)
 	y = int(y)
-	var char: Characters = players_list[id].Character
-	var key = str(char.x, ", ", char.y)
 	var key2 = str(x, ", ", y)
+	if not tile_dic.has(key2):
+		return
 	var player_node = players_list[id]
 	var tile: Node3D = tiles[tile_dic[key2]]
 	
@@ -69,27 +71,27 @@ func move_player_to_item(id, x, y, item):
 	if players_list.has(id):
 		x = int(x)
 		y = int(y)
-		update_player_in_tiles(id, x, y)
-		var char: Characters = players_list[id].Character
-		var key = str(char.x, ", ", char.y)
 		var key2 = str(x, ", ", y)
-		var player_node = players_list[id]
+		if not tile_dic.has(key2):
+			return
+		update_player_in_tiles(id, x, y)
 		var tile: Node3D = tiles[tile_dic[key2]]
 		
 		var item_pos = tile.get_item_pos(item)
-		player_movement(id, x, y, item_pos)
+		if item_pos != null:
+			player_movement(id, x, y, item_pos)
+		else:
+			move_player_random(id, x, y)
 
 func move_player_random(id, x, y):
 	if players_list.has(id):
 		x = int(x)
 		y = int(y)
+		var key2 = str(x, ", ", y)
+		if not tile_dic.has(key2):
+			return
 		update_player_in_tiles(id, x, y)
 
-		# make random movement
-		var char: Characters = players_list[id].Character
-		var key = str(char.x, ", ", char.y)
-		var key2 = str(x, ", ", y)
-		var player_node = players_list[id]
 		var tile: Node3D = tiles[tile_dic[key2]]
 		var walk_plane = tile.get_node("walkPlane") as MeshInstance3D
 		var mesh_aabb = walk_plane.get_mesh().get_aabb()
@@ -130,6 +132,8 @@ func create_islands(position, x, y):
 
 
 func msz(x, y):
+	if x <= 0 or y <= 0:
+		return
 	print("TilesX:", x, "TilesY:", y)
 	island_x = x
 	island_y = y
@@ -145,7 +149,7 @@ func msz(x, y):
 			create_islands(pos, i , j)
 			if i == (island_x / 2) and j == (island_y / 2):
 				SignalBus.player_start.emit(pos)
-			SignalBus.load_bar.emit(((i * island_y) + j + 1) / (island_x * island_y) * 100)
+			SignalBus.load_bar.emit(int((float((i * island_y) + j + 1) / float(island_x * island_y)) * 100.0))
 			j += 1
 		i += 1
 	SignalBus.remove_load_screen.emit()
@@ -172,8 +176,9 @@ func pnw(n, x, y, direction, level, team: String):
 		add_child(instance)
 		players.append(instance)
 
-		instance.Character.id = n
-		instance.Character.level = level
+		instance.Character.id = int(n)
+		instance.Character.level = int(level)
+		instance.Character.orientation = int(direction)
 		instance.Character.texture = profile_texture  # Assuming `texture` is used for rendering
 		instance.Character.team = team
 		if teams_dic.has(team):
@@ -194,16 +199,18 @@ var lyrics_it = 0
 var ado = []
 # `pbc #n M`
 func pbc(number, message):
-	var stri: String = message
+	if not players_list.has(number):
+		return
 	var rand = randf_range(0.0, 1)
 	if SignalBus.MusicEnabled:
 		players_list[number].speak(time + rand)
-	message = ado[lyrics_it]
+	if ado.size() > 0:
+		message = ado[lyrics_it]
+		if (lyrics_it == (ado.size() - 1)):
+			lyrics_it = 0
+		else:
+			lyrics_it += 1
 	SignalBus.new_message.emit(str("[color=",players_list[number].Character.color.to_html(),"]Player n", number, ":[/color] ", message))
-	if (lyrics_it == (ado.size() - 1)):
-		lyrics_it = 0
-	else:
-		lyrics_it += 1
 
 var used_hues: Array = []
 
@@ -229,6 +236,8 @@ func enw(id, father, x, y):
 	x = str(x).to_int()
 	y = str(y).to_int()
 	var key2 = str(x, ", ", y)
+	if not tile_dic.has(key2):
+		return
 	var tile: Node3D = tiles[tile_dic[key2]]
 
 	egg_list[int(id)] = tile.spawn_item(egg)
@@ -259,14 +268,8 @@ func edi(id):
 		print("DANGEEEEEEEEEEEEERRRRRRRRRRRR, ", egg_list, "id to match: ", id)
 
 
-func pfk(player):
-	if players_list.has(player):
-		var char: Characters = players_list[player].Character
-		
-		var x = char.x
-		var y = char.y
-		var number = int(egg_list.keys()[-1]) + 1
-		enw(number, player, x, y)
+func pfk(_player):
+	return
 
 # `pin #n X Y q0 q1 q2 q3 q4 q5 q6`
 #> Player inventory has changed.
@@ -308,7 +311,7 @@ func ppo(id, x, y, orientation):
 		var char: Characters = players_list[id].Character
 		
 		# this will tp the character
-		char.orientation = orientation
+		char.orientation = int(orientation)
 		players_list[id].rotate_orientation(int(orientation))
 		if not (char.x == x and char.y == y):
 			move_player_random(id, x, y)
@@ -329,9 +332,14 @@ func plv(id, level):
 # pic 2 2 2 1 3 4
 # → An incantation is starting at (2,2) for level 2, involving players 1, 3, and 4.
 func pic(split: PackedStringArray):
+	if split.size() < 5:
+		return
 	var x = int(split[1])
 	var y = int(split[2])
 	var l = int(split[3])
+	var key2 = str(x, ", ", y)
+	if not tile_dic.has(key2):
+		return
 	
 	print("Incantation started at level:", l)
 	
@@ -340,27 +348,34 @@ func pic(split: PackedStringArray):
 		SignalBus.start_player_incatation.emit(int(split[i]))
 		i += 1
 		
-	var key2 = str(x, ", ", y)
 	var tile: Node3D = tiles[tile_dic[key2]]
 	tile.start_incantation()
 
 
 func pie(split: PackedStringArray):
+	if split.size() < 4:
+		return
 	var x = int(split[1])
 	var y = int(split[2])
 
 	var key2 = str(x, ", ", y)
+	if not tile_dic.has(key2):
+		return
 	var tile: Node3D = tiles[tile_dic[key2]]
 	tile.stop_incantation()
 	SignalBus.stop_enchantation.emit()
 
 
 func pdi(number):
+	if not players_list.has(number):
+		return
 	players_list[number].death()
 	SignalBus.update_player_viewer.emit()
 
 
 func pgt(player, item):
+	if not players_list.has(player):
+		return
 	item = int(item)
 	var char: Characters = players_list[player].Character
 	var x = char.x
@@ -394,9 +409,8 @@ func seg(team):
 	
 func parse_command(command):
 	var	split = command.split(" ")
-	
-	var test: String = "hola"
-	test.split()
+	if split.size() == 0:
+		return
 
 	match split[0]:
 		"msz":
@@ -417,8 +431,9 @@ func parse_command(command):
 				var x = str(split[1]).to_int()
 				var y = str(split[2]).to_int()
 				var key2 = str(x, ", ", y)
-				var tile: Node3D = tiles[tile_dic[key2]]
-				tile.bct(split[3], split[4], split[5], split[6], split[7], split[8], split[9])
+				if tile_dic.has(key2):
+					var tile: Node3D = tiles[tile_dic[key2]]
+					tile.bct(split[3], split[4], split[5], split[6], split[7], split[8], split[9])
 			else:
 				print("Error: bct command: wrong number of arguments: ", command)
 		"pin":
@@ -441,46 +456,57 @@ func parse_command(command):
 		"pex":
 			print(split[0])
 		"pgt":
-			pgt(split[1], split[2])
+			if split.size() >= 3:
+				pgt(split[1], split[2])
 		"pdr":
 			print(split[0])
 			
 		"pbc":
-			pbc(split[1], split[2])
+			if split.size() >= 3:
+				pbc(split[1], split[2])
 		"pdi":
-			pdi(split[1])
+			if split.size() >= 2:
+				pdi(split[1])
 			
 		"pic":
-			pic(split)
+			if split.size() >= 5:
+				pic(split)
 		"pie":
-			pie(split)
+			if split.size() >= 4:
+				pie(split)
 			
 			
 		"pfk":
-			pfk(split[1])
+			if split.size() >= 2:
+				pfk(split[1])
 		"enw":
 			if split.size() == 5:
 				enw(split[1], split[2], split[3], split[4])
 			else:
 				print("Error: enw command: wrong number of arguments: ", command)
 		"eht":
-			eht(split[1])
+			if split.size() >= 2:
+				eht(split[1])
 		"ebo":
-			ebo(split[1])
+			if split.size() >= 2:
+				ebo(split[1])
 		"edi":
-			edi(split[1])
+			if split.size() >= 2:
+				edi(split[1])
 			
 
 		"sgt":
-			if split.size() == 2:
+			if split.size() == 2 and int(split[1]) > 0:
 				time = int(split[1])
 		"sst":
-			if split.size() == 2:
+			if split.size() == 2 and int(split[1]) > 0:
 				time = int(split[1])
 		"seg":
-			seg(split[1])
+			if split.size() >= 2:
+				seg(split[1])
 		"smg":
-			smg(split[1])
+			if split.size() >= 2:
+				smg(split[1])
 		"suc":
 			print(split[0])
 		"sbp":
