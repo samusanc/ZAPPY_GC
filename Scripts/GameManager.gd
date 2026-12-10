@@ -21,6 +21,7 @@ var players_in_tiles: Dictionary = {}
 
 var teams: Array = []
 var teams_dic: Dictionary = {}
+var incantation_players_by_tile: Dictionary = {}
 var time = 100
 
 
@@ -53,17 +54,16 @@ func update_player_in_tiles(id, x, y):
 		x = int(x)
 		y = int(y)
 		var char: Characters = players_list[id].Character
-		
-		if not (char.x == x and char.y == y):
-			var key = str(char.x, ", ", char.y)
-			var key2 = str(x, ", ", y)
+		var key = str(char.x, ", ", char.y)
+		var key2 = str(x, ", ", y)
 
-			if players_in_tiles.has(key):
-				players_in_tiles[key].erase(id)
-			
-			if not players_in_tiles.has(key2):
-				players_in_tiles[key2] = []
-				
+		if not (char.x == x and char.y == y) and players_in_tiles.has(key):
+			players_in_tiles[key].erase(id)
+
+		if not players_in_tiles.has(key2):
+			players_in_tiles[key2] = []
+
+		if not players_in_tiles[key2].has(id):
 			players_in_tiles[key2].append(id)
 
 
@@ -134,6 +134,17 @@ func create_islands(position, x, y):
 func msz(x, y):
 	if x <= 0 or y <= 0:
 		return
+	for t in tiles:
+		if is_instance_valid(t):
+			t.queue_free()
+	tiles.clear()
+	tile_dic.clear()
+	players_in_tiles.clear()
+	incantation_players_by_tile.clear()
+	for e in egg_list.values():
+		if is_instance_valid(e):
+			e.queue_free()
+	egg_list.clear()
 	print("TilesX:", x, "TilesY:", y)
 	island_x = x
 	island_y = y
@@ -158,7 +169,13 @@ func msz(x, y):
 # 🧍 `pnw #n X Y O L N` — Player Info
 # Player ID 1 is at tile (3,4), facing **East** (O=2), level 1, from team "TeamRocket".
 func pnw(n, x, y, direction, level, team: String):
-	
+	if players_list.has(n) and players_list[n].is_death:
+		var old_player = players_list[n]
+		players.erase(old_player)
+		if is_instance_valid(old_player):
+			old_player.queue_free()
+		players_list.erase(n)
+
 	if not players_list.has(n):
 		var instance = player.instantiate()
 
@@ -184,6 +201,8 @@ func pnw(n, x, y, direction, level, team: String):
 		if teams_dic.has(team):
 			instance.Character.color = teams_dic[team]
 			instance.set_colors(skin_color, teams_dic[team])
+		else:
+			instance.set_clothes(int(level))
 		
 		instance.rotate_orientation(int(direction))
 		
@@ -204,19 +223,12 @@ func pbc(number, message):
 	var rand = randf_range(0.0, 1)
 	if SignalBus.MusicEnabled:
 		players_list[number].speak(time + rand)
-	if ado.size() > 0:
-		message = ado[lyrics_it]
-		if (lyrics_it == (ado.size() - 1)):
-			lyrics_it = 0
-		else:
-			lyrics_it += 1
 	SignalBus.new_message.emit(str("[color=",players_list[number].Character.color.to_html(),"]Player n", number, ":[/color] ", message))
 
 var used_hues: Array = []
 
 func get_distinct_color() -> Color:
-	var step = 1.0 / max(1, (used_hues.size() + 1))
-	var h = fmod(used_hues.size() * step, 1.0) # evenly spread hues
+	var h = fmod(used_hues.size() * 0.61803398875, 1.0)
 	used_hues.append(h)
 	return Color.from_hsv(h, 0.8, 0.9)
 
@@ -256,6 +268,7 @@ func eht(id):
 func ebo(id):
 	if egg_list.has(int(id)):
 		egg_list[int(id)].crack_egg()
+		egg_list.erase(int(id))
 	else:
 		print("DANGEEEEEEEEEEEEERRRRRRRRRRRR, ", egg_list, "id to match: ", id)
 	
@@ -321,8 +334,9 @@ func plv(id, level):
 	if (players_list.has(id)):
 		var char: Characters = players_list[id].Character
 		
-		# this will tp the character
 		char.level = int(level)
+		players_list[id].update_level()
+		SignalBus.update_player_viewer.emit()
 
 
 # 🔮 **Incantations (Level Up Rituals)**
@@ -343,10 +357,13 @@ func pic(split: PackedStringArray):
 	
 	print("Incantation started at level:", l)
 	
+	var participants: Array = []
 	var i: int = 4
 	while  i < split.size():
+		participants.append(split[i])
 		SignalBus.start_player_incatation.emit(int(split[i]))
 		i += 1
+	incantation_players_by_tile[key2] = participants
 		
 	var tile: Node3D = tiles[tile_dic[key2]]
 	tile.start_incantation()
@@ -363,7 +380,13 @@ func pie(split: PackedStringArray):
 		return
 	var tile: Node3D = tiles[tile_dic[key2]]
 	tile.stop_incantation()
-	SignalBus.stop_enchantation.emit()
+	if incantation_players_by_tile.has(key2):
+		for pid in incantation_players_by_tile[key2]:
+			if players_list.has(pid):
+				players_list[pid].stop_enchantation()
+		incantation_players_by_tile.erase(key2)
+	else:
+		SignalBus.stop_enchantation.emit()
 
 
 func pdi(number):
@@ -463,7 +486,7 @@ func parse_command(command):
 			
 		"pbc":
 			if split.size() >= 3:
-				pbc(split[1], split[2])
+				pbc(split[1], " ".join(split.slice(2)))
 		"pdi":
 			if split.size() >= 2:
 				pdi(split[1])
@@ -503,10 +526,10 @@ func parse_command(command):
 				time = int(split[1])
 		"seg":
 			if split.size() >= 2:
-				seg(split[1])
+				seg(" ".join(split.slice(1)))
 		"smg":
 			if split.size() >= 2:
-				smg(split[1])
+				smg(" ".join(split.slice(1)))
 		"suc":
 			print(split[0])
 		"sbp":

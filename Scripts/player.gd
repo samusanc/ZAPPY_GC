@@ -7,6 +7,7 @@ var Character : Characters = Characters.new()
 var first = false
 var rot = 1
 var enchanted = false
+var move_tween: Tween = null
 
 @onready var tomb = $Tomb
 @onready var speaker: AudioStreamPlayer3D = $AudioStreamPlayer3D
@@ -138,12 +139,13 @@ func move_to_position(start_pos: Vector3, target_pos: Vector3, duration: float) 
 		
 		player.play("walk")
 
-		# Create tween
-		var tween := get_tree().create_tween()
-		tween.tween_property(self, "global_position", target_pos, duration)
-		tween.set_trans(Tween.TRANS_SINE)     # easing (options: LINEAR, QUAD, SINE, etc.)
-		tween.set_ease(Tween.EASE_IN_OUT)     # ease-in-out for smooth start/stop
-		tween.step_finished.connect(reset_rot)
+		if move_tween != null and move_tween.is_running():
+			move_tween.kill()
+		move_tween = get_tree().create_tween()
+		move_tween.tween_property(self, "global_position", target_pos, duration)
+		move_tween.set_trans(Tween.TRANS_SINE)
+		move_tween.set_ease(Tween.EASE_IN_OUT)
+		move_tween.step_finished.connect(reset_rot)
 
 func rotate_orientation(o: int):
 	var yaw = 0

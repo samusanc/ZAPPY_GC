@@ -11,7 +11,15 @@ func hatch():
 
 
 func crack_egg():
+	egg1.visible = false
+	egg2.visible = true
 	player.play("crack")
+	if not player.animation_finished.is_connected(_on_crack_finished):
+		player.animation_finished.connect(_on_crack_finished, CONNECT_ONE_SHOT)
+
+
+func _on_crack_finished(_anim_name: String) -> void:
+	queue_free()
 
 # Called when the node enters the scene tree for the first time.
 func _ready():
