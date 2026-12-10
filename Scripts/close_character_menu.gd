@@ -13,4 +13,4 @@ func _process(delta):
 
 func _on_pressed():
 	SignalBus.hide_player_viewer.emit()
-	
+	SignalBus.unlock_player.emit()

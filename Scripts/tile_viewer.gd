@@ -14,6 +14,7 @@ extends Control
 
 var items: PopupMenu = null
 var last_tile = 0
+var tile_player_ids: Array = []
 
 
 func update_tile_viewer():
@@ -39,9 +40,11 @@ func show_tile(n):
 	Food.updateItem(island.food_l.size())
 	
 	items.clear()
-	
-	items.add_item("test1")
-	items.add_item("test2")
+	tile_player_ids.clear()
+	if gameMannager.players_in_tiles.has(key):
+		for pid in gameMannager.players_in_tiles[key]:
+			tile_player_ids.append(pid)
+			items.add_item("Player " + str(pid))
 		
 		
 	SignalBus.hide_player_viewer.emit()
@@ -51,8 +54,14 @@ func hide_tile_viewer(n):
 	visible = false
 
 # Called when the node enters the scene tree for the first time.
+func _on_player_item_selected(index: int) -> void:
+	if index >= 0 and index < tile_player_ids.size():
+		SignalBus.select_player_by_id.emit(int(tile_player_ids[index]))
+
+
 func _ready():
 	items = Players.get_popup()
+	items.index_pressed.connect(_on_player_item_selected)
 	SignalBus.select_tile.connect(show_tile)
 	SignalBus.select_player.connect(hide_tile_viewer)
 	SignalBus.select_player_by_id.connect(hide_tile_viewer)
