@@ -119,7 +119,11 @@ func _process(delta: float) -> void:
 	if Input.is_action_just_pressed("leftclick"):
 		raycastInteraction()
 	if lock:
-		position = playerLocked.position
+		if is_instance_valid(playerLocked):
+			position = playerLocked.position
+		else:
+			lock = false
+			playerLocked = null
 
 
 func unlock():

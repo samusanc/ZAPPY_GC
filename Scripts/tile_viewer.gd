@@ -22,6 +22,8 @@ func update_tile_viewer():
 
 
 func show_tile(n):
+	if n < 0 or n >= gameMannager.tiles.size():
+		return
 	visible = true
 	last_tile = n
 	
