@@ -1,6 +1,5 @@
-[gd_scene load_steps=11 format=3 uid="uid://puy6ggl1qfn2"]
+[gd_scene load_steps=10 format=3 uid="uid://puy6ggl1qfn2"]
 
-[ext_resource type="Script" uid="uid://dkmvf6msg1bo3" path="res://Scripts/Network.gd" id="1_0owtf"]
 [ext_resource type="Shader" uid="uid://ccvieruh5rbxr" path="res://Shaders/Water.gdshader" id="2_04uwt"]
 [ext_resource type="PackedScene" uid="uid://dnkkj2em63kbw" path="res://Scenes/MainMenuUI.tscn" id="3_sydoi"]
 
@@ -59,7 +58,6 @@ albedo_color = Color(0.552645, 0.814432, 0, 1)
 [sub_resource type="BoxMesh" id="BoxMesh_tr2i4"]
 
 [node name="Node3D" type="Node3D"]
-script = ExtResource("1_0owtf")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
 transform = Transform3D(-0.866023, -0.433016, 0.250001, 0, 0.499998, 0.866027, -0.500003, 0.749999, -0.43301, 0, 0, 0)

@@ -2,9 +2,10 @@ extends Node
 
 var enable := false
 
-var tcp : StreamPeer = null
+var tcp : StreamPeerTCP = null
 var connected := false
 var commandBuffer: Array = []
+var rx_buffer: PackedByteArray = PackedByteArray()
 var flush := false
 
 
@@ -16,8 +17,11 @@ var once_reconnection: bool = false
 func set_zero():
 	flush = false
 	commandBuffer.clear()
+	rx_buffer.clear()
 	connected = false
 	enable = false
+	if tcp != null:
+		tcp.disconnect_from_host()
 	tcp = null
 	SignalBus.SceneLoaded = false
 	once_reconnection = false
@@ -30,14 +34,20 @@ func retry_connection():
 func connection(host, port):
 	host_restore = host
 	port_restore = port
-	tcp = null
+	if tcp != null:
+		tcp.disconnect_from_host()
+	rx_buffer.clear()
+	commandBuffer.clear()
+	connected = false
+	flush = false
+	once_reconnection = false
 	tcp = StreamPeerTCP.new()
 	
 	var err : Error = tcp.connect_to_host(host, int(port))
 	if err != OK:
-		print("Failed to connect: ", err)
-	else:
-		print("New conextion started. Connecting...")
+		error("Failed to connect: " + str(err))
+		return
+	print("New conextion started. Connecting...")
 	enable = true
 
 
@@ -47,14 +57,41 @@ func _ready():
 	SignalBus.hide_menu.connect(set_zero)
 
 
-func error(error):
-	SignalBus.stop_load_animation.emit(error)
+func error(err_msg):
+	if connected and not once_reconnection:
+		SignalBus.server_down.emit()
+		once_reconnection = true
+	SignalBus.stop_load_animation.emit(err_msg)
 	set_zero()
-	print(error)
+	print(err_msg)
+
+
+func _dispatch_line(line: String):
+	if SignalBus.SceneLoaded and flush:
+		SignalBus.command.emit(line)
+	else:
+		commandBuffer.append(line)
+
+
+func _drain_rx_lines():
+	var start := 0
+	var total := rx_buffer.size()
+	for i in range(total):
+		if rx_buffer[i] == 10:
+			var slice := rx_buffer.slice(start, i)
+			if slice.size() > 0 and slice[slice.size() - 1] == 13:
+				slice = slice.slice(0, slice.size() - 1)
+			var line := slice.get_string_from_utf8()
+			_dispatch_line(line)
+			start = i + 1
+	if start > 0:
+		rx_buffer = rx_buffer.slice(start, total)
 
 
 func listen():
-	# Required call!
+	if tcp == null:
+		enable = false
+		return
 	tcp.poll()
 
 	match tcp.get_status():
@@ -68,53 +105,45 @@ func listen():
 				_send_message("GRAPHIC\n")
 				SignalBus.start_game.emit()
 
-			# Check for incoming data
 			var available := tcp.get_available_bytes()
 			if available > 0:
 				var result = tcp.get_data(available)
 				if result[0] == OK:
-					var byte_array = result[1]
-					var message = byte_array.get_string_from_utf8()
-					print("Received in network: ", message)
-					if SignalBus.SceneLoaded and flush:
-						SignalBus.command.emit(message)
-					else:
-						commandBuffer.append(message)
-						
+					rx_buffer.append_array(result[1])
+					_drain_rx_lines()
 				else:
 					error(str("Error: reading data: ", result[0]))
 
 		StreamPeerTCP.STATUS_ERROR:
-			var test = 1
 			error(str("Error: server connection timeout"))
-
 
 		StreamPeerTCP.STATUS_NONE:
 			if not once_reconnection:
 				SignalBus.server_down.emit()
 				once_reconnection = true
-			# Not connected
-			pass
+			connected = false
+			enable = false
 	
 
 func return_to_menu():
 	flush = false
 	commandBuffer.clear()
+	rx_buffer.clear()
 	SignalBus.SceneLoaded = false
 
 
-func _process(delta):
-	if (enable):
+func _process(_delta):
+	if enable:
 		if SignalBus.SceneLoaded and not flush:
 			print("Network: Scene loaded!!")
-			for command in commandBuffer.size():
-				SignalBus.command.emit(commandBuffer[command])
+			for command in commandBuffer:
+				SignalBus.command.emit(command)
 			commandBuffer.clear()
 			flush = true
 		listen()
 
 
 func _send_message(message: String):
-	if tcp.get_status() == StreamPeerTCP.STATUS_CONNECTED:
+	if tcp != null and tcp.get_status() == StreamPeerTCP.STATUS_CONNECTED:
 		var byte_data := message.to_utf8_buffer()
 		tcp.put_data(byte_data)
