@@ -96,7 +96,7 @@ func spawn_item(item):
 	
 	add_child(block)
 	block.global_position = world_pos
-	block.global_rotation.y = randf_range(0, 360)
+	block.global_rotation.y = randf_range(0.0, TAU)
 	block.global_rotation.x = randf_range(-0.25, 0.25)
 	block.global_rotation.z = randf_range(-0.25, 0.25)
 	var random_scale = randf_range(0.8, 1.5)

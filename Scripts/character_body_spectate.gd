@@ -13,6 +13,7 @@ var rotating := false
 
 var playerLocked: Node3D = null
 var lock: bool = false
+var pending_raycast: bool = false
 
 func move_player_start(pos):
 	global_position = pos
@@ -37,7 +38,7 @@ func raycastInteraction():
 	var ray_dir = camera.project_ray_normal(mouse_pos)
 	
 	var space_state = get_world_3d().direct_space_state
-	var query = PhysicsRayQueryParameters3D.create(ray_origin, ray_origin + ray_dir * 100)
+	var query = PhysicsRayQueryParameters3D.create(ray_origin, ray_origin + ray_dir * 1000)
 	query.collision_mask = 2
 	
 	var result = space_state.intersect_ray(query)
@@ -66,6 +67,11 @@ func lock_player(player):
 	camera.rotation.x = pitch
 	
 	
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("leftclick"):
+		pending_raycast = true
+
+
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_RIGHT:
@@ -106,18 +112,22 @@ func _physics_process(delta: float) -> void:
 		
 	var direction = (camera.global_transform.basis * Vector3(input_dir.x, 0, input_dir.y)).normalized()
 	
+	if pending_raycast:
+		pending_raycast = false
+		raycastInteraction()
+
 	if direction:
-		velocity = direction * SPEED
+		velocity.x = direction.x * SPEED
+		velocity.z = direction.z * SPEED
+		velocity.y = direction.y * SPEED + (0.5 * up_down * SPEED)
 	else:
 		velocity.x = move_toward(velocity.x, 0, SPEED)
-		velocity.y = move_toward(velocity.y, 0, SPEED) + (0.5 * up_down * SPEED)# if using gravity
+		velocity.y = move_toward(velocity.y, 0, SPEED) + (0.5 * up_down * SPEED)
 		velocity.z = move_toward(velocity.z, 0, SPEED)
 
 	move_and_slide()
 
 func _process(delta: float) -> void:
-	if Input.is_action_just_pressed("leftclick"):
-		raycastInteraction()
 	if lock:
 		if is_instance_valid(playerLocked):
 			position = playerLocked.position

@@ -295,7 +295,7 @@ void fragment() {
     float scene_depth = texture(DEPTH_TEXTURE, SCREEN_UV).r;
 
     // Convert scene depth to view space
-    vec3 ndc = vec3(SCREEN_UV * 2.0 - 1.0, scene_depth);
+    vec3 ndc = vec3(SCREEN_UV * 2.0 - 1.0, scene_depth * 2.0 - 1.0);
     vec4 view_coords = INV_PROJECTION_MATRIX * vec4(ndc, 1.0);
     view_coords.xyz /= view_coords.w;
     float linear_scene_depth = -view_coords.z;
