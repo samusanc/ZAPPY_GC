@@ -59,6 +59,7 @@ fill_from = Vector2(1, 0)
 fill_to = Vector2(1, 1)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_yxkem"]
+resource_local_to_scene = true
 transparency = 1
 cull_mode = 2
 albedo_color = Color(1, 0.77, 0.9195, 1)
